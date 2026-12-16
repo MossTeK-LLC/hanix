@@ -127,13 +127,28 @@ class FleetHydrator:
         declaration.write_text(text, encoding="utf-8")
         node_recipient = self._required(facts, "node_age_recipient")
         recovery_recipient = self._required(facts, "recovery_age_recipient")
-        (destination / ".sops.yaml").write_text(
+        self._update_sops_policy(destination, node_recipient, recovery_recipient)
+        return declaration
+
+    def _update_sops_policy(self, destination: Path, node: str, recovery: str) -> None:
+        """Maintain a deduplicated node-plus-recovery recipient policy."""
+        policy = destination / ".sops.yaml"
+        recipients: list[str] = []
+        if policy.exists():
+            for line in policy.read_text(encoding="utf-8").splitlines():
+                if line.strip().startswith("age:"):
+                    recipients.extend(
+                        item.strip() for item in line.split(":", 1)[1].split(",")
+                    )
+        for recipient in (node, recovery):
+            if recipient not in recipients:
+                recipients.append(recipient)
+        policy.write_text(
             "creation_rules:\n"
             "  - path_regex: secrets/.*\\.yaml$\n"
-            f"    age: {node_recipient},{recovery_recipient}\n",
+            f"    age: {','.join(recipients)}\n",
             encoding="utf-8",
         )
-        return declaration
 
     def _read_facts(self, source: Path) -> dict[str, Any]:
         """Read transient JSON facts without creating a second inventory."""
