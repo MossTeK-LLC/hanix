@@ -95,10 +95,14 @@ class FleetHydrator:
         if custom_imports:
             imports += f"\n{custom_imports}"
         public_facts = {key: value for key, value in facts.items() if key not in {"admin_key", "credential"}}
+        admin_key = self._required(facts, "admin_key")
         text = (
             "{ ... }:\n\n{\n"
             f"  imports = [\n{imports}\n  ];\n\n"
             f'  networking.hostName = "{hostname}";\n'
+            '  users.users.moss = { isNormalUser = true; extraGroups = [ "wheel" ]; '
+            f'openssh.authorizedKeys.keys = [ "{admin_key}" ]; }};\n'
+            '  security.sudo.wheelNeedsPassword = false;\n'
             f'  networking.interfaces."{interface}".ipv4.addresses = [\n'
             f'    {{ address = "{address}"; prefixLength = {self._prefix(facts)}; }}\n'
             "  ];\n"

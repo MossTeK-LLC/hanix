@@ -68,13 +68,14 @@ class TestFleetHydrator:
             '{"hostname":"master-01","role":"master","groups":[],"address":"192.0.2.10",'
             '"prefix_length":24,"interface":"eth0","gateway":"192.0.2.1",'
             '"dns":["192.0.2.1"],"vip":"192.0.2.20","disk":"disk-a",'
-            '"host_id":"deadbeef","admin_key":"PRIVATE",'
+            '"host_id":"deadbeef","admin_key":"ssh-ed25519 AAAA",'
             '"node_age_recipient":"age1node","recovery_age_recipient":"age1recovery"}'
         )
         declaration = FleetHydrator().hydrate(tmp_path / "fleet", facts)
         content = declaration.read_text()
         assert 'networking.hostName = "master-01"' in content
-        assert "PRIVATE" not in content
+        assert "admin_key" not in content
+        assert "ssh-ed25519 AAAA" in content
         assert "192.0.2.20" in content
 
     def test_requires_bootstrap_facts(self, tmp_path: Path) -> None:
