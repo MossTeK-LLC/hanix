@@ -45,11 +45,22 @@ class ControllerDaemon:
         )
         if not eligible:
             return
+        current_raw = self._client.get("/hanix/v1/assignments/hanix-portal")
+        generation = 1
+        if current_raw is not None:
+            current = json.loads(current_raw)
+            generation = int(current.get("generation", 0))
+            if (
+                current.get("node_id") in eligible
+                and current.get("session_id") == sessions.get(current.get("node_id"))
+            ):
+                return
+            generation += 1
         assignment = {
             "instance": "hanix-portal",
             "node_id": eligible[0],
             "session_id": sessions[eligible[0]],
-            "generation": 1,
+            "generation": generation,
             "unit": "hanix-portal.service",
         }
         self._client.put(
