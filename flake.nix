@@ -16,6 +16,15 @@
         propagatedBuildInputs = [ pkgs.python312Packages.etcd3 pkgs.python312Packages.psutil pkgs.python312Packages.dbus-next ];
       };
     in {
+      nixosModules.default = {
+        imports = [
+          ./nix/modules/agent.nix
+          ./nix/modules/application.nix
+          ./nix/modules/etcd.nix
+          ./nix/modules/mount.nix
+          ./nix/modules/nfs.nix
+        ];
+      };
       packages = eachSystem (pkgs: {
         default = packageFor pkgs;
       });
