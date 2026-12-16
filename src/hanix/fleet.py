@@ -115,6 +115,9 @@ class FleetHydrator:
             "{ ... }:\n\n{\n"
             f"  imports = [\n{imports}\n  ];\n\n"
             f'  networking.hostName = "{hostname}";\n'
+            f'  networking.hostId = "{host_id}";\n'
+            '  fileSystems."/" = { device = "zroot/root"; fsType = "zfs"; };\n'
+            f'  boot.loader.grub.devices = [ "{facts["disk"]}" ];\n'
             '  users.users.moss = { isNormalUser = true; extraGroups = [ "wheel" ]; '
             f'openssh.authorizedKeys.keys = [ "{admin_key}" ]; }};\n'
             '  security.sudo.wheelNeedsPassword = false;\n'
