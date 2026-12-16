@@ -1,6 +1,7 @@
 """Executable controller leadership loop."""
 
 import argparse
+import json
 import time
 
 from hanix.etcd import EtcdClient, EtcdEndpoint
@@ -22,8 +23,38 @@ class ControllerDaemon:
         if not self._leader.acquire():
             raise RuntimeError("controller leadership is already held")
         while True:
+            self._publish_portal_assignment()
             time.sleep(self._interval)
             self._leader.renew()
+
+    def _publish_portal_assignment(self) -> None:
+        """Assign the portal to the first live slave session."""
+        nodes = self._client.get_prefix("/hanix/v1/nodes/")
+        identities: dict[str, dict[str, object]] = {}
+        sessions: dict[str, str] = {}
+        for key, raw in nodes:
+            if key.endswith("/identity"):
+                identities[key.split("/")[4]] = json.loads(raw)
+            elif "/session/" in key:
+                node_id = key.split("/")[4]
+                sessions[node_id] = key.rsplit("/", 1)[1]
+        eligible = sorted(
+            node_id
+            for node_id, identity in identities.items()
+            if identity.get("role") == "slave" and node_id in sessions
+        )
+        if not eligible:
+            return
+        assignment = {
+            "instance": "hanix-portal",
+            "node_id": eligible[0],
+            "session_id": sessions[eligible[0]],
+            "generation": 1,
+            "unit": "hanix-portal.service",
+        }
+        self._client.put(
+            "/hanix/v1/assignments/hanix-portal", json.dumps(assignment, sort_keys=True)
+        )
 
 
 def _arguments() -> argparse.Namespace:

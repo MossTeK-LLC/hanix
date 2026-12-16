@@ -1,7 +1,9 @@
 """Executable node-agent heartbeat loop."""
 
 import argparse
+import json
 import socket
+import subprocess
 import time
 
 from hanix.agent import NodeHeartbeat, NodeRegistration
@@ -26,14 +28,36 @@ class AgentDaemon:
             ),
         )
         self._interval = arguments.interval
+        self._node_id = arguments.node_id
 
     def run(self) -> None:
         """Connect, register, and renew the lease in a bounded loop."""
         self._client.connect()
         self._heartbeat.register()
         while True:
+            self._apply_assignment()
             time.sleep(self._interval)
             self._heartbeat.heartbeat()
+
+    def _apply_assignment(self) -> None:
+        """Start the assigned local unit only when its node identity matches."""
+        raw = self._client.get("/hanix/v1/assignments/hanix-portal")
+        if raw is None:
+            return
+        assignment = json.loads(raw)
+        if assignment.get("node_id") != self._node_id:
+            return
+        subprocess.run(
+            [
+                "/run/current-system/sw/bin/sudo",
+                "-n",
+                "/run/current-system/sw/bin/systemctl",
+                "start",
+                assignment["unit"],
+            ],
+            check=True,
+            timeout=10,
+        )
 
 
 def _arguments() -> argparse.Namespace:
