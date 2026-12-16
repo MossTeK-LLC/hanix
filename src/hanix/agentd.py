@@ -6,6 +6,8 @@ import shutil
 import socket
 import subprocess
 import time
+import urllib.error
+import urllib.request
 
 from hanix.agent import NodeHeartbeat, NodeRegistration
 from hanix.etcd import EtcdClient, EtcdEndpoint
@@ -114,9 +116,17 @@ class AgentDaemon:
             ).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             state = "unknown"
+        ready = False
+        try:
+            with urllib.request.urlopen(
+                "http://127.0.0.1:8080/health", timeout=2
+            ) as response:
+                ready = 200 <= response.status < 400
+        except (OSError, urllib.error.URLError):
+            pass
         self._client.put(
             f"/hanix/v1/nodes/{self._node_id}/units/hanix-portal.service",
-            json.dumps({"activeState": state}, sort_keys=True),
+            json.dumps({"activeState": state, "ready": ready}, sort_keys=True),
         )
 
 
