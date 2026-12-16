@@ -84,3 +84,20 @@ class TestFleetHydrator:
         facts.write_text('{"hostname":"slave-01","role":"slave"}')
         with pytest.raises(FleetDiscoveryError, match="missing string fact: address"):
             FleetHydrator().hydrate(tmp_path / "fleet", facts)
+
+    def test_generates_host_id_and_rejects_conflicting_replacement(self, tmp_path: Path) -> None:
+        """Derive a stable identity and refuse a mismatched existing node."""
+        facts = tmp_path / "facts.json"
+        facts.write_text(
+            '{"hostname":"slave-01","role":"slave","groups":[],"address":"192.0.2.11",'
+            '"prefix_length":24,"interface":"eth0","gateway":"192.0.2.1",'
+            '"dns":["192.0.2.1"],"vip":"192.0.2.20","disk":"disk-b",'
+            '"admin_key":"ssh-ed25519 AAAA","node_age_recipient":"age1node",'
+            '"recovery_age_recipient":"age1recovery"}'
+        )
+        destination = tmp_path / "fleet"
+        declaration = FleetHydrator().hydrate(destination, facts)
+        assert "host_id" in declaration.read_text()
+        declaration.write_text('networking.hostName = "other";')
+        with pytest.raises(FleetDiscoveryError, match="conflicts"):
+            FleetHydrator().hydrate(destination, facts)

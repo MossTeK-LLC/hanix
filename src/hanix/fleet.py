@@ -3,6 +3,7 @@
 import re
 import shutil
 import json
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -81,12 +82,21 @@ class FleetHydrator:
             raise FleetDiscoveryError("groups must be a list of names")
         address = self._required(facts, "address")
         interface = self._required(facts, "interface")
-        for field in ("gateway", "vip", "disk", "host_id", "admin_key"):
+        for field in ("gateway", "vip", "disk", "admin_key"):
             self._required(facts, field)
+        host_id = facts.get("host_id") or hashlib.sha256(
+            f"{hostname}|{address}|{facts['disk']}".encode(), usedforsecurity=False
+        ).hexdigest()[:8]
+        if not re.fullmatch(r"[0-9a-fA-F]{8}", host_id):
+            raise FleetDiscoveryError("host_id must be eight hexadecimal characters")
         if not isinstance(facts.get("dns"), list) or not facts["dns"]:
             raise FleetDiscoveryError("dns must be a non-empty list")
         declaration = destination / "nodes" / hostname / "configuration.nix"
         declaration.parent.mkdir(parents=True, exist_ok=True)
+        if declaration.exists():
+            existing = declaration.read_text(encoding="utf-8")
+            if f'networking.hostName = "{hostname}"' not in existing:
+                raise FleetDiscoveryError(f"existing declaration conflicts with {hostname}")
         role_group = "masters" if role == "master" else "slaves"
         custom_imports = "\n".join(
             f"    ../../groups/{group}/configuration.nix" for group in groups
@@ -94,7 +104,10 @@ class FleetHydrator:
         imports = f"    ../../groups/common/configuration.nix\n    ../../groups/{role_group}/configuration.nix"
         if custom_imports:
             imports += f"\n{custom_imports}"
-        public_facts = {key: value for key, value in facts.items() if key not in {"admin_key", "credential"}}
+        public_facts = {
+            key: value for key, value in facts.items() if key not in {"admin_key", "credential"}
+        }
+        public_facts["host_id"] = host_id
         admin_key = self._required(facts, "admin_key")
         text = (
             "{ ... }:\n\n{\n"
