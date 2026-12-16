@@ -33,7 +33,7 @@ class AgentDaemon:
     def run(self) -> None:
         """Connect, register, and renew the lease in a bounded loop."""
         self._client.connect()
-        self._heartbeat.register()
+        self._session_id = self._heartbeat.register()
         while True:
             self._apply_assignment()
             time.sleep(self._interval)
@@ -46,6 +46,10 @@ class AgentDaemon:
             return
         assignment = json.loads(raw)
         if assignment.get("node_id") != self._node_id:
+            self._stop_assigned_unit(assignment)
+            return
+        if assignment.get("session_id") != self._session_id:
+            self._stop_assigned_unit(assignment)
             return
         subprocess.run(
             [
@@ -54,6 +58,23 @@ class AgentDaemon:
                 "/run/current-system/sw/bin/systemctl",
                 "start",
                 assignment["unit"],
+            ],
+            check=True,
+            timeout=10,
+        )
+
+    def _stop_assigned_unit(self, assignment: dict[str, object]) -> None:
+        """Stop a local managed unit when this node lacks current ownership."""
+        unit = assignment.get("unit")
+        if not isinstance(unit, str) or not unit:
+            return
+        subprocess.run(
+            [
+                "/run/wrappers/bin/sudo",
+                "-n",
+                "/run/current-system/sw/bin/systemctl",
+                "stop",
+                unit,
             ],
             check=True,
             timeout=10,
