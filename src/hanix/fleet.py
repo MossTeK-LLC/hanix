@@ -45,7 +45,9 @@ class TemplateInitializer:
         """Copy the template into an empty destination or report planned files."""
         if destination.exists() and not destination.is_dir():
             raise FleetDiscoveryError(f"destination is not a directory: {destination}")
-        if destination.is_dir() and any(destination.iterdir()):
+        if destination.is_dir() and any(
+            path.name != ".git" for path in destination.iterdir()
+        ):
             raise FleetDiscoveryError(
                 f"refusing to overwrite non-empty directory: {destination}"
             )
