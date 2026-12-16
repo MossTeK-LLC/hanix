@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from hanix.fleet import FleetDiscoveryError, NodeDiscovery, TemplateInitializer
+from hanix.fleet import FleetDiscoveryError, FleetHydrator, NodeDiscovery, TemplateInitializer
 
 
 class TestNodeDiscovery:
@@ -56,3 +56,29 @@ class TestTemplateInitializer:
         destination = tmp_path / "fleet"
         assert TemplateInitializer(source).initialize(destination, dry_run=True)
         assert not destination.exists()
+
+
+class TestFleetHydrator:
+    """Check native node generation and secret redaction."""
+
+    def test_writes_node_declaration_without_private_key(self, tmp_path: Path) -> None:
+        """Write all public facts while excluding bootstrap credentials."""
+        facts = tmp_path / "facts.json"
+        facts.write_text(
+            '{"hostname":"master-01","role":"master","groups":[],"address":"192.0.2.10",'
+            '"prefix_length":24,"interface":"eth0","gateway":"192.0.2.1",'
+            '"dns":["192.0.2.1"],"vip":"192.0.2.20","disk":"disk-a",'
+            '"host_id":"deadbeef","admin_key":"PRIVATE"}'
+        )
+        declaration = FleetHydrator().hydrate(tmp_path / "fleet", facts)
+        content = declaration.read_text()
+        assert 'networking.hostName = "master-01"' in content
+        assert "PRIVATE" not in content
+        assert "192.0.2.20" in content
+
+    def test_requires_bootstrap_facts(self, tmp_path: Path) -> None:
+        """Reject incomplete enrollment input before writing a node."""
+        facts = tmp_path / "facts.json"
+        facts.write_text('{"hostname":"slave-01","role":"slave"}')
+        with pytest.raises(FleetDiscoveryError, match="missing string fact: address"):
+            FleetHydrator().hydrate(tmp_path / "fleet", facts)
