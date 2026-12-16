@@ -24,6 +24,7 @@ class CommandLine:
         init = fleet_commands.add_parser("init", help="export a private fleet template")
         init.add_argument("destination", type=Path)
         init.add_argument("--dry-run", action="store_true")
+        init.add_argument("--template", type=Path, required=True)
         hydrate = fleet_commands.add_parser("hydrate", help="write a node declaration from transient facts")
         hydrate.add_argument("destination", type=Path)
         hydrate.add_argument("facts", type=Path)
@@ -78,7 +79,7 @@ class CommandLine:
             print(self.help())
             return 0
         if parsed.command == "fleet" and parsed.fleet_command == "init":
-            source = Path(__file__).resolve().parents[2] / "template"
+            source = parsed.template
             try:
                 files = TemplateInitializer(source).initialize(
                     parsed.destination, parsed.dry_run
