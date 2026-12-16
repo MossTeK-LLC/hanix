@@ -81,6 +81,10 @@ class FleetHydrator:
             raise FleetDiscoveryError("groups must be a list of names")
         address = self._required(facts, "address")
         interface = self._required(facts, "interface")
+        for field in ("gateway", "vip", "disk", "host_id", "admin_key"):
+            self._required(facts, field)
+        if not isinstance(facts.get("dns"), list) or not facts["dns"]:
+            raise FleetDiscoveryError("dns must be a non-empty list")
         declaration = destination / "nodes" / hostname / "configuration.nix"
         declaration.parent.mkdir(parents=True, exist_ok=True)
         role_group = "masters" if role == "master" else "slaves"
@@ -90,6 +94,7 @@ class FleetHydrator:
         imports = f"    ../../groups/common/configuration.nix\n    ../../groups/{role_group}/configuration.nix"
         if custom_imports:
             imports += f"\n{custom_imports}"
+        public_facts = {key: value for key, value in facts.items() if key not in {"admin_key", "credential"}}
         text = (
             "{ ... }:\n\n{\n"
             f"  imports = [\n{imports}\n  ];\n\n"
@@ -97,7 +102,7 @@ class FleetHydrator:
             f'  networking.interfaces."{interface}".ipv4.addresses = [\n'
             f'    {{ address = "{address}"; prefixLength = {self._prefix(facts)}; }}\n'
             "  ];\n"
-            f'  environment.etc."hanix/node-facts.json".text = {json.dumps(json.dumps(facts, sort_keys=True))};\n'
+            f'  environment.etc."hanix/node-facts.json".text = {json.dumps(json.dumps(public_facts, sort_keys=True))};\n'
             "}\n"
         )
         declaration.write_text(text, encoding="utf-8")
