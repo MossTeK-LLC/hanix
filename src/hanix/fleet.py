@@ -55,7 +55,7 @@ class TemplateInitializer:
             sorted(
                 path.relative_to(self._source)
                 for path in self._source.rglob("*")
-                if path.is_file()
+                if path.is_file() and ".git" not in path.relative_to(self._source).parts
             )
         )
         if not dry_run:
