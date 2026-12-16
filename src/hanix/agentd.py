@@ -2,12 +2,14 @@
 
 import argparse
 import json
+import shutil
 import socket
 import subprocess
 import time
 
 from hanix.agent import NodeHeartbeat, NodeRegistration
 from hanix.etcd import EtcdClient, EtcdEndpoint
+from hanix.resource import ResourceObserver
 
 
 class AgentDaemon:
@@ -29,12 +31,15 @@ class AgentDaemon:
         )
         self._interval = arguments.interval
         self._node_id = arguments.node_id
+        self._resources = ResourceObserver(lambda: shutil.disk_usage("/").free)
+        self._session_id: str | None = None
 
     def run(self) -> None:
         """Connect, register, and renew the lease in a bounded loop."""
         self._client.connect()
         self._session_id = self._heartbeat.register()
         while True:
+            self._publish_observations()
             self._apply_assignment()
             time.sleep(self._interval)
             self._heartbeat.heartbeat()
@@ -78,6 +83,40 @@ class AgentDaemon:
             ],
             check=True,
             timeout=10,
+        )
+
+    def _publish_observations(self) -> None:
+        """Publish current resources and managed-unit state for scheduling."""
+        snapshot = self._resources.observe()
+        self._client.put(
+            f"/hanix/v1/nodes/{self._node_id}/resources",
+            json.dumps(
+                {
+                    "memoryBytes": snapshot.memory_bytes,
+                    "cpuPercent": snapshot.cpu_percent,
+                    "diskBytes": snapshot.disk_bytes,
+                    "observedAt": snapshot.observed_at,
+                },
+                sort_keys=True,
+            ),
+        )
+        try:
+            state = subprocess.run(
+                [
+                    "/run/current-system/sw/bin/systemctl",
+                    "is-active",
+                    "hanix-portal.service",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            state = "unknown"
+        self._client.put(
+            f"/hanix/v1/nodes/{self._node_id}/units/hanix-portal.service",
+            json.dumps({"activeState": state}, sort_keys=True),
         )
 
 
