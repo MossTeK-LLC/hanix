@@ -106,6 +106,14 @@ class FleetHydrator:
             "}\n"
         )
         declaration.write_text(text, encoding="utf-8")
+        node_recipient = self._required(facts, "node_age_recipient")
+        recovery_recipient = self._required(facts, "recovery_age_recipient")
+        (destination / ".sops.yaml").write_text(
+            "creation_rules:\n"
+            "  - path_regex: secrets/.*\\.yaml$\n"
+            f"    age: {node_recipient},{recovery_recipient}\n",
+            encoding="utf-8",
+        )
         return declaration
 
     def _read_facts(self, source: Path) -> dict[str, Any]:

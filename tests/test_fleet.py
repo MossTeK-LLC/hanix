@@ -68,7 +68,8 @@ class TestFleetHydrator:
             '{"hostname":"master-01","role":"master","groups":[],"address":"192.0.2.10",'
             '"prefix_length":24,"interface":"eth0","gateway":"192.0.2.1",'
             '"dns":["192.0.2.1"],"vip":"192.0.2.20","disk":"disk-a",'
-            '"host_id":"deadbeef","admin_key":"PRIVATE"}'
+            '"host_id":"deadbeef","admin_key":"PRIVATE",'
+            '"node_age_recipient":"age1node","recovery_age_recipient":"age1recovery"}'
         )
         declaration = FleetHydrator().hydrate(tmp_path / "fleet", facts)
         content = declaration.read_text()
