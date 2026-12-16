@@ -95,7 +95,7 @@ class EtcdClient:
     def get_prefix(self, prefix: str) -> tuple[tuple[str, bytes], ...]:
         """Return decoded key/value records under one etcd prefix."""
         records = self._require_client().get_prefix(prefix)
-        return tuple((key.decode(), value) for value, key in records)
+        return tuple((metadata.key.decode(), value) for value, metadata in records)
 
     def renew_lease(self, lease: Any) -> None:
         """Renew a lease once and fail if etcd rejects the renewal."""
