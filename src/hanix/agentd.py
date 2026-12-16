@@ -49,7 +49,7 @@ class AgentDaemon:
             return
         subprocess.run(
             [
-                "/run/current-system/sw/bin/sudo",
+                "/run/wrappers/bin/sudo",
                 "-n",
                 "/run/current-system/sw/bin/systemctl",
                 "start",
