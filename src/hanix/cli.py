@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from hanix.enrollment import EnrollmentError, EnrollmentPlanner, EnrollmentRequest
-from hanix.fleet import FleetDiscoveryError, TemplateInitializer
+from hanix.fleet import FleetDiscoveryError, FleetHydrator, TemplateInitializer
 from hanix.hardware import DiskFact
 from hanix.planning import InstallationPlanner, InstallationRequest, PlanningError
 
@@ -24,6 +24,9 @@ class CommandLine:
         init = fleet_commands.add_parser("init", help="export a private fleet template")
         init.add_argument("destination", type=Path)
         init.add_argument("--dry-run", action="store_true")
+        hydrate = fleet_commands.add_parser("hydrate", help="write a node declaration from transient facts")
+        hydrate.add_argument("destination", type=Path)
+        hydrate.add_argument("facts", type=Path)
         node = commands.add_parser("node", help="node planning operations")
         node_commands = node.add_subparsers(dest="node_command")
         plan = node_commands.add_parser("plan", help="show a read-only enrollment plan")
@@ -84,6 +87,13 @@ class CommandLine:
                 self._parser.error(str(error))
             action = "would export" if parsed.dry_run else "exported"
             print(f"{action} {len(files)} files")
+            return 0
+        if parsed.command == "fleet" and parsed.fleet_command == "hydrate":
+            try:
+                declaration = FleetHydrator().hydrate(parsed.destination, parsed.facts)
+            except FleetDiscoveryError as error:
+                self._parser.error(str(error))
+            print(f"hydrated {declaration}")
             return 0
         if parsed.command == "node" and parsed.node_command == "plan":
             return self._plan_node(parsed)
