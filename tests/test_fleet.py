@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from hanix.fleet import FleetDiscoveryError, FleetHydrator, NodeDiscovery, TemplateInitializer
+from hanix.fleet import (
+    FleetDiscoveryError,
+    FleetHydrator,
+    NodeDiscovery,
+    TemplateInitializer,
+)
 
 
 class TestNodeDiscovery:
@@ -85,7 +90,9 @@ class TestFleetHydrator:
         with pytest.raises(FleetDiscoveryError, match="missing string fact: address"):
             FleetHydrator().hydrate(tmp_path / "fleet", facts)
 
-    def test_generates_host_id_and_rejects_conflicting_replacement(self, tmp_path: Path) -> None:
+    def test_generates_host_id_and_rejects_conflicting_replacement(
+        self, tmp_path: Path
+    ) -> None:
         """Derive a stable identity and refuse a mismatched existing node."""
         facts = tmp_path / "facts.json"
         facts.write_text(

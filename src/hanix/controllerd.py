@@ -65,9 +65,8 @@ class ControllerDaemon:
             previous_node = current.get("node_id")
             previous_unit = current.get("unit")
             next_node = eligible[0]
-            if (
-                previous_node in eligible
-                and current.get("session_id") == sessions.get(previous_node)
+            if previous_node in eligible and current.get("session_id") == sessions.get(
+                previous_node
             ):
                 if isinstance(previous_unit, str) and self._unit_is_healthy(
                     previous_node, previous_unit

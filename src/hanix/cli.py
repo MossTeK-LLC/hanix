@@ -25,7 +25,9 @@ class CommandLine:
         init.add_argument("destination", type=Path)
         init.add_argument("--dry-run", action="store_true")
         init.add_argument("--template", type=Path, required=True)
-        hydrate = fleet_commands.add_parser("hydrate", help="write a node declaration from transient facts")
+        hydrate = fleet_commands.add_parser(
+            "hydrate", help="write a node declaration from transient facts"
+        )
         hydrate.add_argument("destination", type=Path)
         hydrate.add_argument("facts", type=Path)
         node = commands.add_parser("node", help="node planning operations")
