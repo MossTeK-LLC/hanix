@@ -42,11 +42,7 @@ class ControllerDaemon:
             elif "/session/" in key:
                 node_id = key.split("/")[4]
                 sessions[node_id] = key.rsplit("/", 1)[1]
-        eligible = sorted(
-            node_id
-            for node_id, identity in identities.items()
-            if identity.get("role") == "slave" and node_id in sessions
-        )
+        eligible = self._rank_eligible_nodes(identities, sessions, nodes)
         if not eligible:
             return
         current_raw = self._client.get("/hanix/v1/assignments/hanix-portal")
@@ -80,6 +76,42 @@ class ControllerDaemon:
         self._client.put(
             "/hanix/v1/assignments/hanix-portal", json.dumps(assignment, sort_keys=True)
         )
+
+    def _rank_eligible_nodes(
+        self,
+        identities: dict[str, dict[str, object]],
+        sessions: dict[str, str],
+        records: tuple[tuple[str, bytes], ...],
+    ) -> list[str]:
+        """Rank live slaves by reported capacity and reject unknown capacity."""
+        resources: dict[str, dict[str, object]] = {}
+        for key, raw in records:
+            if "/resources" not in key:
+                continue
+            node_id = key.split("/")[4]
+            try:
+                resources[node_id] = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+        ranked: list[tuple[int, int, str]] = []
+        for node_id, identity in identities.items():
+            resource = resources.get(node_id, {})
+            memory = resource.get("memoryBytes")
+            disk = resource.get("diskBytes")
+            if (
+                identity.get("role") != "slave"
+                or node_id not in sessions
+                or not isinstance(memory, int)
+                or not isinstance(disk, int)
+            ):
+                continue
+            ranked.append((memory, disk, node_id))
+        return [
+            node_id
+            for _, _, node_id in sorted(
+                ranked, key=lambda item: (-item[0], -item[1], item[2])
+            )
+        ]
 
     def _takeover_is_safe(self, node_id: str, unit: str) -> bool:
         """Permit takeover only after the previous unit reports stopped."""
