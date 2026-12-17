@@ -62,14 +62,21 @@ class ControllerDaemon:
         if current_raw is not None:
             current = json.loads(current_raw)
             generation = int(current.get("generation", 0))
-            if (
-                current.get("node_id") in eligible
-                and current.get("session_id") == sessions.get(current.get("node_id"))
-            ):
-                return
             previous_node = current.get("node_id")
             previous_unit = current.get("unit")
             next_node = eligible[0]
+            if (
+                previous_node in eligible
+                and current.get("session_id") == sessions.get(previous_node)
+            ):
+                if isinstance(previous_unit, str) and self._unit_is_healthy(
+                    previous_node, previous_unit
+                ):
+                    return
+                eligible = [node for node in eligible if node != previous_node]
+                if not eligible:
+                    return
+                next_node = eligible[0]
             if (
                 isinstance(previous_node, str)
                 and isinstance(previous_unit, str)
@@ -87,6 +94,19 @@ class ControllerDaemon:
         }
         self._client.put(
             "/hanix/v1/assignments/hanix-portal", json.dumps(assignment, sort_keys=True)
+        )
+
+    def _unit_is_healthy(self, node_id: str, unit: str) -> bool:
+        """Return whether the assigned unit is actively ready on its owner."""
+        raw = self._client.get(f"/hanix/v1/nodes/{node_id}/units/{unit}")
+        if raw is None:
+            return False
+        try:
+            observation = json.loads(raw)
+        except json.JSONDecodeError:
+            return False
+        return observation.get("activeState") == "active" and bool(
+            observation.get("ready")
         )
 
     def _rank_eligible_nodes(
