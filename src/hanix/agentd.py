@@ -75,7 +75,7 @@ class AgentDaemon:
         unit = assignment.get("unit")
         if not isinstance(unit, str) or not unit:
             return
-        subprocess.run(
+        result = subprocess.run(
             [
                 "/run/wrappers/bin/sudo",
                 "-n",
@@ -83,9 +83,11 @@ class AgentDaemon:
                 "stop",
                 unit,
             ],
-            check=True,
+            check=False,
             timeout=10,
         )
+        if result.returncode not in (0, 5):
+            raise subprocess.CalledProcessError(result.returncode, result.args)
 
     def _publish_observations(self) -> None:
         """Publish current resources and managed-unit state for scheduling."""
