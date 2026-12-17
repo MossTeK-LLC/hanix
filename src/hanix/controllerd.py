@@ -2,7 +2,8 @@
 
 import argparse
 import json
-import time
+import signal
+from threading import Event
 
 from hanix.etcd import EtcdClient, EtcdEndpoint
 from hanix.leader import LeaderElector
@@ -20,16 +21,27 @@ class ControllerDaemon:
             self._client, arguments.controller_id, arguments.session_id
         )
         self._interval = arguments.interval
+        self._stop = Event()
 
     def run(self) -> None:
         """Connect and maintain leadership with loss treated as fatal."""
         self._client.connect()
-        if not self._leader.acquire():
-            raise RuntimeError("controller leadership is already held")
-        while True:
-            self._publish_portal_assignment()
-            time.sleep(self._interval)
-            self._leader.renew()
+        signal.signal(signal.SIGTERM, self._request_stop)
+        signal.signal(signal.SIGINT, self._request_stop)
+        try:
+            if not self._leader.acquire():
+                raise RuntimeError("controller leadership is already held")
+            while not self._stop.wait(self._interval):
+                self._publish_portal_assignment()
+                self._leader.renew()
+        finally:
+            self._leader.release()
+            self._client.close()
+
+    def _request_stop(self, signum: int, _frame: object) -> None:
+        """Request graceful lease release for a process termination signal."""
+        del signum
+        self._stop.set()
 
     def _publish_portal_assignment(self) -> None:
         """Assign the portal to the first live slave session."""

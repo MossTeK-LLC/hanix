@@ -8,6 +8,10 @@ from hanix.leader import LeaderElector
 class FakeLease:
     """Represent one fake leadership lease."""
 
+    def __init__(self) -> None:
+        """Initialize the revocation marker."""
+        self.revoked = False
+
 
 class FakeClient:
     """Provide atomic single-owner election behavior."""
@@ -26,6 +30,10 @@ class FakeClient:
     def renew_lease(self, lease: FakeLease) -> None:
         """Accept renewal of a current lease."""
         assert lease in self.leases
+
+    def revoke_lease(self, lease: FakeLease) -> None:
+        """Record lease revocation."""
+        lease.revoked = True
 
     def put_if_absent(self, key: str, value: str, lease: FakeLease) -> bool:
         """Claim the key only when no owner exists."""
@@ -59,3 +67,12 @@ class TestLeaderElector:
         client.owner = b"session-b"
         with pytest.raises(RuntimeError, match="leadership was lost"):
             elector.renew()
+
+    def test_release_relinquishes_leadership(self) -> None:
+        """Revoke the lease during graceful controller shutdown."""
+        client = FakeClient()
+        elector = LeaderElector(client, "controller-a", "session-a")
+        assert elector.acquire()
+        lease = client.leases[0]
+        elector.release()
+        assert lease.revoked

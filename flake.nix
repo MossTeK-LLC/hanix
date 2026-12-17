@@ -47,6 +47,7 @@
         vm = pkgs.nixosTest (import ./tests/vm.nix { inherit pkgs; });
         existing = pkgs.nixosTest (import ./tests/existing.nix { inherit pkgs nixpkgs; });
         installerDirect = pkgs.nixosTest (import ./tests/install-direct.nix { inherit pkgs nixpkgs; });
+        installerZfs = pkgs.nixosTest (import ./tests/install-zfs.nix { inherit pkgs nixpkgs; });
         enrollmentGate = pkgs.runCommand "hanix-enrollment-gate" { } ''
           test "${(import ./template/nodes/sample-master.nix).role}" = master
           test "${(import ./template/nodes/sample-slave.nix).role}" = slave

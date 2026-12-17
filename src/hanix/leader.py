@@ -13,6 +13,9 @@ class LeadershipClient(Protocol):
     def renew_lease(self, lease: Any) -> None:
         """Renew the current leadership lease."""
 
+    def revoke_lease(self, lease: Any) -> None:
+        """Revoke the current leadership lease."""
+
     def put_if_absent(self, key: str, value: str, lease: Any) -> bool:
         """Atomically claim an unowned election key."""
 
@@ -61,3 +64,9 @@ class LeaderElector:
             self._lease = None
             raise RuntimeError("controller leadership was lost")
         self._client.renew_lease(self._lease)
+
+    def release(self) -> None:
+        """Release leadership so a replacement can acquire it immediately."""
+        if self._lease is not None:
+            self._client.revoke_lease(self._lease)
+            self._lease = None
