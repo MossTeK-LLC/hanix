@@ -61,14 +61,19 @@ class ControllerDaemon:
                 return
             previous_node = current.get("node_id")
             previous_unit = current.get("unit")
-            if isinstance(previous_node, str) and isinstance(previous_unit, str):
+            next_node = eligible[0]
+            if (
+                isinstance(previous_node, str)
+                and isinstance(previous_unit, str)
+                and previous_node != next_node
+            ):
                 if not self._takeover_is_safe(previous_node, previous_unit):
                     return
             generation += 1
         assignment = {
             "instance": "hanix-portal",
-            "node_id": eligible[0],
-            "session_id": sessions[eligible[0]],
+            "node_id": next_node,
+            "session_id": sessions[next_node],
             "generation": generation,
             "unit": "hanix-portal.service",
         }
