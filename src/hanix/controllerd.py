@@ -13,8 +13,12 @@ class ControllerDaemon:
 
     def __init__(self, arguments: argparse.Namespace) -> None:
         """Build the etcd client and lease-bound controller identity."""
-        self._client = EtcdClient(tuple(EtcdEndpoint(item, 2379) for item in arguments.endpoint))
-        self._leader = LeaderElector(self._client, arguments.controller_id, arguments.session_id)
+        self._client = EtcdClient(
+            tuple(EtcdEndpoint(item, 2379) for item in arguments.endpoint)
+        )
+        self._leader = LeaderElector(
+            self._client, arguments.controller_id, arguments.session_id
+        )
         self._interval = arguments.interval
 
     def run(self) -> None:
@@ -55,6 +59,11 @@ class ControllerDaemon:
                 and current.get("session_id") == sessions.get(current.get("node_id"))
             ):
                 return
+            previous_node = current.get("node_id")
+            previous_unit = current.get("unit")
+            if isinstance(previous_node, str) and isinstance(previous_unit, str):
+                if not self._takeover_is_safe(previous_node, previous_unit):
+                    return
             generation += 1
         assignment = {
             "instance": "hanix-portal",
@@ -65,6 +74,19 @@ class ControllerDaemon:
         }
         self._client.put(
             "/hanix/v1/assignments/hanix-portal", json.dumps(assignment, sort_keys=True)
+        )
+
+    def _takeover_is_safe(self, node_id: str, unit: str) -> bool:
+        """Permit takeover only after the previous unit reports stopped."""
+        raw = self._client.get(f"/hanix/v1/nodes/{node_id}/units/{unit}")
+        if raw is None:
+            return False
+        try:
+            observation = json.loads(raw)
+        except json.JSONDecodeError:
+            return False
+        return observation.get("activeState") == "inactive" and not observation.get(
+            "ready", True
         )
 
 
