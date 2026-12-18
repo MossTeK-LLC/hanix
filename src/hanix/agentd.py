@@ -113,6 +113,8 @@ class AgentDaemon:
                     "observedAtIso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "uptimeSeconds": max(0, int(time.time() - self._boot_time)),
                     "storage": storage,
+                    "os": self._operating_system(),
+                    "systemRevision": self._system_revision(),
                 },
                 sort_keys=True,
             ),
@@ -153,6 +155,23 @@ class AgentDaemon:
             return {"path": path, "mountPoint": "/srv/hanix", "mounted": mounted, "freeBytes": usage.free, "totalBytes": usage.total}
         except OSError:
             return {"path": path, "mounted": False}
+
+    def _operating_system(self) -> str:
+        """Read the sanitized operating-system name from the local release file."""
+        try:
+            for line in open("/etc/os-release", encoding="utf-8"):
+                if line.startswith("PRETTY_NAME="):
+                    return line.partition("=")[2].strip().strip('"')
+        except OSError:
+            pass
+        return "unknown"
+
+    def _system_revision(self) -> str:
+        """Return only the active Nix system profile basename."""
+        try:
+            return os.path.basename(os.path.realpath("/run/current-system"))
+        except OSError:
+            return "unknown"
 
 
 def _arguments() -> argparse.Namespace:
