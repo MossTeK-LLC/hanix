@@ -149,7 +149,8 @@ class AgentDaemon:
         path = "/srv/hanix/apps"
         try:
             usage = shutil.disk_usage(path)
-            return {"path": path, "mounted": os.path.ismount(path), "freeBytes": usage.free, "totalBytes": usage.total}
+            mounted = os.path.ismount(path) or os.path.ismount("/srv/hanix")
+            return {"path": path, "mountPoint": "/srv/hanix", "mounted": mounted, "freeBytes": usage.free, "totalBytes": usage.total}
         except OSError:
             return {"path": path, "mounted": False}
 
