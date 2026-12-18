@@ -35,6 +35,7 @@ class AgentDaemon:
         self._node_id = arguments.node_id
         self._hostname = arguments.hostname
         self._role = arguments.role
+        self._boot_time = time.time()
         self._address = arguments.address
         self._resources = ResourceObserver(lambda: shutil.disk_usage("/").free)
         self._session_id: str | None = None
@@ -107,6 +108,7 @@ class AgentDaemon:
                     "role": self._role,
                     "observedAt": snapshot.observed_at,
                     "observedAtIso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    "uptimeSeconds": max(0, int(time.time() - self._boot_time)),
                 },
                 sort_keys=True,
             ),
