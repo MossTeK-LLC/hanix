@@ -99,11 +99,14 @@ class AgentDaemon:
         """Publish current resources and managed-unit state for scheduling."""
         snapshot = self._resources.observe()
         storage = self._storage_observation()
+        memory = psutil.virtual_memory()
         self._client.put(
             f"/hanix/v1/nodes/{self._node_id}/resources",
             json.dumps(
                 {
                     "memoryBytes": snapshot.memory_bytes,
+                    "memoryTotalBytes": int(memory.total),
+                    "cpuCount": psutil.cpu_count() or 0,
                     "cpuPercent": snapshot.cpu_percent,
                     "diskBytes": snapshot.disk_bytes,
                     "address": self._address,
