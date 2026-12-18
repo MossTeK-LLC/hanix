@@ -190,7 +190,7 @@ class AgentDaemon:
     def _pool_observation(self) -> list[dict[str, object]]:
         """Read bounded ZFS pool capacity and health without mutating storage."""
         try:
-            result = subprocess.run(["zpool", "list", "-H", "-p"], check=False, capture_output=True, text=True, timeout=3)
+            result = subprocess.run(["/run/wrappers/bin/sudo", "-n", "/run/current-system/sw/bin/zpool", "list", "-H", "-p"], check=False, capture_output=True, text=True, timeout=3)
         except (OSError, subprocess.SubprocessError):
             return []
         pools = []
