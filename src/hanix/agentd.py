@@ -8,6 +8,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+import psutil
 
 from hanix.agent import NodeHeartbeat, NodeRegistration
 from hanix.etcd import EtcdClient, EtcdEndpoint
@@ -35,7 +36,7 @@ class AgentDaemon:
         self._node_id = arguments.node_id
         self._hostname = arguments.hostname
         self._role = arguments.role
-        self._boot_time = time.time()
+        self._boot_time = psutil.boot_time()
         self._address = arguments.address
         self._resources = ResourceObserver(lambda: shutil.disk_usage("/").free)
         self._session_id: str | None = None
