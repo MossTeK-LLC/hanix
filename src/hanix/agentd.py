@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -97,6 +98,7 @@ class AgentDaemon:
     def _publish_observations(self) -> None:
         """Publish current resources and managed-unit state for scheduling."""
         snapshot = self._resources.observe()
+        storage = self._storage_observation()
         self._client.put(
             f"/hanix/v1/nodes/{self._node_id}/resources",
             json.dumps(
@@ -110,6 +112,7 @@ class AgentDaemon:
                     "observedAt": snapshot.observed_at,
                     "observedAtIso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "uptimeSeconds": max(0, int(time.time() - self._boot_time)),
+                    "storage": storage,
                 },
                 sort_keys=True,
             ),
@@ -140,6 +143,15 @@ class AgentDaemon:
             f"/hanix/v1/nodes/{self._node_id}/units/hanix-portal.service",
             json.dumps({"activeState": state, "ready": ready}, sort_keys=True),
         )
+
+    def _storage_observation(self) -> dict[str, object]:
+        """Report the shared application mount without traversing its contents."""
+        path = "/srv/hanix/apps"
+        try:
+            usage = shutil.disk_usage(path)
+            return {"path": path, "mounted": os.path.ismount(path), "freeBytes": usage.free, "totalBytes": usage.total}
+        except OSError:
+            return {"path": path, "mounted": False}
 
 
 def _arguments() -> argparse.Namespace:
