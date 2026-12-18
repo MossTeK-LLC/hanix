@@ -33,6 +33,8 @@ class AgentDaemon:
         )
         self._interval = arguments.interval
         self._node_id = arguments.node_id
+        self._hostname = arguments.hostname
+        self._role = arguments.role
         self._address = arguments.address
         self._resources = ResourceObserver(lambda: shutil.disk_usage("/").free)
         self._session_id: str | None = None
@@ -101,7 +103,10 @@ class AgentDaemon:
                     "cpuPercent": snapshot.cpu_percent,
                     "diskBytes": snapshot.disk_bytes,
                     "address": self._address,
+                    "hostname": self._hostname,
+                    "role": self._role,
                     "observedAt": snapshot.observed_at,
+                    "observedAtIso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 },
                 sort_keys=True,
             ),
