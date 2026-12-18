@@ -72,9 +72,10 @@ class ControllerDaemon:
                     previous_node, previous_unit
                 ):
                     return
-                eligible = [node for node in eligible if node != previous_node]
-                if not eligible:
-                    return
+                # Keep the lease owner's assignment while its agent starts the
+                # unit; readiness is reported on the next heartbeat. Evicting
+                # immediately creates a start/stop oscillation every interval.
+                return
                 next_node = eligible[0]
             if (
                 isinstance(previous_node, str)
