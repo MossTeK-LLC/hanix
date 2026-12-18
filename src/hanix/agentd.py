@@ -33,6 +33,7 @@ class AgentDaemon:
         )
         self._interval = arguments.interval
         self._node_id = arguments.node_id
+        self._address = arguments.address
         self._resources = ResourceObserver(lambda: shutil.disk_usage("/").free)
         self._session_id: str | None = None
 
@@ -99,6 +100,7 @@ class AgentDaemon:
                     "memoryBytes": snapshot.memory_bytes,
                     "cpuPercent": snapshot.cpu_percent,
                     "diskBytes": snapshot.disk_bytes,
+                    "address": self._address,
                     "observedAt": snapshot.observed_at,
                 },
                 sort_keys=True,
@@ -138,6 +140,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--node-id", required=True)
     parser.add_argument("--hostname", required=True)
     parser.add_argument("--role", choices=("master", "slave"), required=True)
+    parser.add_argument("--address", required=True)
     parser.add_argument("--group", action="append", default=[])
     parser.add_argument("--endpoint", action="append", default=["127.0.0.1"])
     parser.add_argument("--boot-id", default=socket.gethostname())
