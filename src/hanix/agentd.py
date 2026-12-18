@@ -115,6 +115,7 @@ class AgentDaemon:
                     "storage": storage,
                     "os": self._operating_system(),
                     "systemRevision": self._system_revision(),
+                    "network": self._network_observation(),
                 },
                 sort_keys=True,
             ),
@@ -172,6 +173,18 @@ class AgentDaemon:
             return os.path.basename(os.path.realpath("/run/current-system"))
         except OSError:
             return "unknown"
+
+    def _network_observation(self) -> dict[str, object]:
+        """Return interface addresses and monotonic byte counters."""
+        interfaces = {}
+        for name, addresses in psutil.net_if_addrs().items():
+            interfaces[name] = [address.address for address in addresses if address.address]
+        counters = psutil.net_io_counters(pernic=True)
+        return {
+            "interfaces": interfaces,
+            "bytesReceived": sum(item.bytes_recv for item in counters.values()),
+            "bytesSent": sum(item.bytes_sent for item in counters.values()),
+        }
 
 
 def _arguments() -> argparse.Namespace:
