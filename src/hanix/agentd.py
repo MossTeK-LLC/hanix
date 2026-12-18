@@ -116,6 +116,7 @@ class AgentDaemon:
                     "os": self._operating_system(),
                     "systemRevision": self._system_revision(),
                     "network": self._network_observation(),
+                    "pools": self._pool_observation(),
                 },
                 sort_keys=True,
             ),
@@ -185,6 +186,19 @@ class AgentDaemon:
             "bytesReceived": sum(item.bytes_recv for item in counters.values()),
             "bytesSent": sum(item.bytes_sent for item in counters.values()),
         }
+
+    def _pool_observation(self) -> list[dict[str, object]]:
+        """Read bounded ZFS pool capacity and health without mutating storage."""
+        try:
+            result = subprocess.run(["zpool", "list", "-H", "-p"], check=False, capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        pools = []
+        for line in result.stdout.splitlines():
+            fields = line.split("\t")
+            if len(fields) >= 11:
+                pools.append({"name": fields[0], "sizeBytes": int(fields[1]), "freeBytes": int(fields[2]), "health": fields[9]})
+        return pools
 
 
 def _arguments() -> argparse.Namespace:
